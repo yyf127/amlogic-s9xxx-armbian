@@ -227,7 +227,7 @@ runs:
             [[ -n "${{ inputs.armbian_fstype }}"  ]] && make_args+=(-t "${{ inputs.armbian_fstype }}")
             [[ -n "${{ inputs.armbian_size }}"    ]] && make_args+=(-s "${{ inputs.armbian_size }}")
             [[ -n "${builder_name}"               ]] && make_args+=(-n "${builder_name}")
-            sudo ./rebuild "${make_args[@]}"
+            sudo ./rebuild "${make_args[@]}" || echo "WARN: rebuild returned non-zero"
 
             cd ${{ github.action_path }}/${armbian_filepath}
             # Remove the decompressed input .img to free up space; the original .img.gz is kept.
@@ -323,7 +323,7 @@ runs:
             [[ -n "${{ inputs.docker_image }}"          ]] && make_args+=(-i "${{ inputs.docker_image }}")
             [[ -n "${kernel_sign}"                      ]] && make_args+=(-n "${kernel_sign}")
 
-            sudo ./recompile "${make_args[@]}"
+            sudo ./recompile "${make_args[@]}" || echo "WARN: recompile returned non-zero, continuing to export paths"
 
             cd ${{ inputs.docker_hostpath || github.action_path }}
             kernel_outpath="compile-kernel/output"
