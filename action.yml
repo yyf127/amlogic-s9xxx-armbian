@@ -325,9 +325,20 @@ runs:
 
             sudo ./recompile "${make_args[@]}" || echo "WARN: recompile returned non-zero, continuing to export paths"
 
-            cd ${{ inputs.docker_hostpath || github.action_path }}
+            # PERSIST kernel packages into the durable workspace before the
+            # loop-mounted /builder is torn down by the action post-cleanup.
+            echo -e "Persisting kernel packages to the workspace..."
+            mkdir -p "${{ github.workspace }}/kernel-dist" 2>/dev/null || true
+            for _d in "${{ inputs.docker_hostpath || github.action_path }}/compile-kernel/output" "${{ github.action_path }}/compile-kernel/output" /opt/kernel/compile-kernel/output; do
+                [ -d "${_d}" ] && cp -f "${_d}"/*.tar.gz "${{ github.workspace }}/kernel-dist/" 2>/dev/null || true
+                [ -d "${_d}" ] && cp -f "${_d}"/*.deb "${{ github.workspace }}/kernel-dist/" 2>/dev/null || true
+                [ -f "${_d}/sha256sums" ] && cp -f "${_d}/sha256sums" "${{ github.workspace }}/kernel-dist/" 2>/dev/null || true
+            done
+            ls -lh "${{ github.workspace }}/kernel-dist/" 2>/dev/null || true
+
+            cd ${{ inputs.docker_hostpath || github.action_path }} 2>/dev/null || true
             kernel_outpath="compile-kernel/output"
-            output_tags="$(ls -l ${kernel_outpath}/*.tar.gz 2>/dev/null | awk '{print $9}' | grep -oP '\d+\.\d+\.\d+' | sort -u | xargs | tr "[ ]" "_")"
+            output_tags="$(ls -l ${kernel_outpath}/*.tar.gz 2>/dev/null | awk '{print $9}' | grep -oP '\d+\.\d+\.\d+' | sort -u | xargs | tr "[ ]" "_" || true)"
             echo -e "Setting output environment variables."
             echo "PACKAGED_OUTPUTTAGS=${output_tags}" >> ${GITHUB_ENV}
             echo "PACKAGED_OUTPUTPATH=${PWD}/${kernel_outpath}" >> ${GITHUB_ENV}
@@ -338,6 +349,7 @@ runs:
             echo -e "PACKAGED_OUTPUTDATE: $(date +"%m.%d.%H%M")"
             echo -e "PACKAGED_STATUS: success"
             echo -e "PACKAGED_OUTPUTPATH files list: \n$(ls -lh ${PWD}/${kernel_outpath}/ 2>/dev/null)"
+            exit 0
 
         else
             echo -e "Please select a build target: armbian / kernel"
